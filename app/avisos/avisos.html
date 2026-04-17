@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<!-- ============================================================
+     ✅ PÁGINA DE AVISOS - MURAL DE COMUNICAÇÕES
+     ============================================================
+     Sistema de avisos/notificações com filtros e funcionalidades
+     
+     Mudanças recentes:
+     - Logo: logo-borae.jpg → nova-logo-borae.png ✅
+     - Tamanho logo: 240px (height no header)
+     - Navegação: 8 links padronizados com Lucide icons (SVG)
+     - Sistema completo de likes, comments e filtros
+     
+     Estrutura:
+     1. Header com logo 240px e navegação desktop/mobile
+     2. Page header com buscador e filtros (5 tipos)
+     3. Grid de avisos com status badges
+     4. Sistema de likes e commentários interativos
+     5. Armazenamento local com localStorage
+     
+     Ícones: Lucide Icons (data-lucide attribute)
+     Animações: slide-in, like-pop para interações
+     Responsividade: Mobile-first com tailwindcss
+     ============================================================ -->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mural de Avisos – BORAÊ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    /* Active nav underline */
+    .nav-active { position: relative; }
+    .nav-active::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: #44403c;
+      border-radius: 9999px;
+    }
+    /* Comment slide-in */
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .slide-in { animation: slideIn 0.2s ease forwards; }
+    /* Like pop */
+    @keyframes likePop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.3); }
+      100% { transform: scale(1); }
+    }
+    .like-pop { animation: likePop 0.3s ease; }
+    /* Mobile nav transition */
+    #mobile-nav { overflow: hidden; max-height: 0; transition: max-height 0.25s ease, opacity 0.25s ease; opacity: 0; }
+    #mobile-nav.open { max-height: 400px; opacity: 1; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js/dist/fuse.min.js"></script>
+  <style>
+    /* ✅ BORUS POPUP STYLING */
+    #borus-popup { display: none; }
+    #borus-popup.open { display: flex; animation: msgIn 0.3s ease-out; }
+    @keyframes msgIn { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    #borus-messages span.dot1, #borus-messages span.dot2, #borus-messages span.dot3 { animation: dotBounce 1.4s infinite; }
+    #borus-messages span.dot2 { animation-delay: 0.2s; }
+    #borus-messages span.dot3 { animation-delay: 0.4s; }
+    @keyframes dotBounce { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+  </style>
+</head>
+<body class="min-h-screen bg-gray-50 font-sans">
+
+  <!-- ============================================================
+       HEADER
+  ============================================================ -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+
+        <!-- Logo -->
+        <a href="/app/index.html" class="flex items-center">
+          <img src="/public/nova-logo-borae.png" alt="BORAÊ Logo"
+               style="height: 240px; width: auto;"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <span style="display:none" class="text-xl font-bold text-stone-800 tracking-tight">BORAÊ</span>
+        </a>
+
+        <!-- Desktop nav -->
+        <nav class="hidden lg:flex items-center gap-1" id="desktop-nav">
+          <a href="/app/index.html"        data-page="inicio"      class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="home" class="w-4 h-4"></i>Início</a>
+          <a href="/app/organograma/organograma.html"  data-page="organograma" class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="users" class="w-4 h-4"></i>Organograma</a>
+          <a href="/app/dashboard/dashboard.html"    data-page="dashboard"   class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>Dashboard</a>
+          <a href="/app/eventos/eventos.html"      data-page="eventos"     class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="calendar" class="w-4 h-4"></i>Eventos</a>
+          <a href="/app/tarefas/tarefas.html"      data-page="tarefas"     class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="check-square" class="w-4 h-4"></i>Tarefas</a>
+          <a href="/app/avisos/avisos.html"       data-page="avisos"      class="nav-btn nav-active flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-stone-800 bg-stone-100 transition-all"><i data-lucide="bell" class="w-4 h-4"></i>Avisos</a>
+          <a href="/app/sobre/sobre.html"        data-page="sobre"       class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="info" class="w-4 h-4"></i>Sobre</a>
+          <a href="/app/contato/contato.html"      data-page="contato"     class="nav-btn flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="mail" class="w-4 h-4"></i>Contato</a>
+        </nav>
+
+        <!-- Mobile menu toggle -->
+        <button id="mobile-toggle" class="lg:hidden p-2 text-gray-600 hover:text-stone-800 hover:bg-stone-50 rounded-md transition-all" aria-label="Menu">
+          <i data-lucide="menu" class="w-6 h-6" id="icon-menu"></i>
+          <i data-lucide="x"    class="w-6 h-6 hidden" id="icon-x"></i>
+        </button>
+      </div>
+
+      <!-- Mobile nav -->
+      <nav id="mobile-nav" class="lg:hidden border-t border-stone-100">
+        <div class="flex flex-col gap-1 py-4">
+          <a href="/app/index.html"        class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="home" class="w-4 h-4"></i>Início</a>
+          <a href="/app/organograma/organograma.html"  class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="users" class="w-4 h-4"></i>Organograma</a>
+          <a href="/app/dashboard/dashboard.html"    class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>Dashboard</a>
+          <a href="/app/eventos/eventos.html"      class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="calendar" class="w-4 h-4"></i>Eventos</a>
+          <a href="/app/tarefas/tarefas.html"      class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="check-square" class="w-4 h-4"></i>Tarefas</a>
+          <a href="/app/avisos/avisos.html"       class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-stone-800 bg-stone-100 transition-all"><i data-lucide="bell" class="w-4 h-4"></i>Avisos</a>
+          <a href="/app/sobre/sobre.html"        class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="info" class="w-4 h-4"></i>Sobre</a>
+          <a href="/app/contato/contato.html"      class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-stone-800 hover:bg-stone-50 transition-all"><i data-lucide="mail" class="w-4 h-4"></i>Contato</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       MAIN
+  ============================================================ -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Page header -->
+    <div class="mb-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-900 tracking-tight">Mural de Avisos</h1>
+          <p class="mt-1 text-gray-500">Comunicados oficiais e atualizações importantes.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative">
+            <i data-lucide="bell" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none"></i>
+            <input id="search-input" type="text" placeholder="Pesquisar avisos..."
+              class="pl-10 pr-4 py-2 w-full sm:w-64 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" />
+          </div>
+          <a href="/app/index.html"
+            class="flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-gray-300 bg-transparent text-sm font-medium text-gray-700 hover:bg-gray-50 transition-all sm:w-auto w-full">
+            <i data-lucide="bell" class="w-4 h-4"></i>Voltar
+          </a>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="mt-6 flex flex-wrap gap-2" id="filters">
+        <button data-filter="todos"   class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium transition-all bg-gray-900 text-white shadow-md hover:bg-gray-800">Todos</button>
+        <button data-filter="urgent"  class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium transition-all bg-white text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300">Urgente</button>
+        <button data-filter="warning" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium transition-all bg-white text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300">Atenção</button>
+        <button data-filter="info"    class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium transition-all bg-white text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300">Informativo</button>
+        <button data-filter="success" class="filter-btn px-4 py-1.5 rounded-full text-sm font-medium transition-all bg-white text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300">Sucesso</button>
+      </div>
+    </div>
+
+    <!-- Cards grid -->
+    <div class="grid gap-6" id="avisos-grid"></div>
+
+    <!-- Empty state -->
+    <div id="empty-state" class="hidden text-center py-20 bg-white rounded-xl border border-dashed border-gray-300">
+      <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="bell" class="w-8 h-8 text-gray-400"></i>
+      </div>
+      <h3 class="text-lg font-medium text-gray-900">Nenhum aviso encontrado</h3>
+      <p class="text-gray-500 mt-1">Tente ajustar seus filtros de busca.</p>
+    </div>
+
+  </main>
+
+  <!-- ============================================================
+       SCRIPT
+  ============================================================ -->
+  <script>
+    // ─── Data ────────────────────────────────────────────────────
+    const STORAGE_KEY = 'borae-avisos'
+
+    const defaultAvisos = [
+      { id:1, title:"Mudança de Sede para o Parque Santo Antônio", content:"Informamos que a partir de 2025, nossa sede será transferida para o Parque Santo Antônio. Esta mudança estratégica visa ampliar nossa capacidade de atendimento e oferecer melhor infraestrutura para todos os colaboradores e parceiros.", type:"urgent", date:"2025-01-15", author:"Diretoria Executiva", priority:"alta", likes:24, comments:[], likedByUser:false },
+      { id:2, title:"Reunião de Planejamento Estratégico 2025", content:"Convocamos todos os líderes de departamento para a reunião de alinhamento anual. Pauta: Definição de OKRs, orçamento anual e cronograma de eventos.", type:"info", date:"2025-01-10", author:"Recursos Humanos", priority:"média", likes:18, comments:[], likedByUser:false },
+      { id:3, title:"Sucesso no Evento Farol Santander", content:"É com grande satisfação que compartilhamos os resultados do evento no Farol Santander. Superamos todas as expectativas de público e engajamento.", type:"success", date:"2025-01-08", author:"Eventos & Comunicação", priority:"baixa", likes:45, comments:[], likedByUser:false },
+      { id:4, title:"Manutenção Programada do Sistema", content:"O sistema interno passará por uma atualização crítica de segurança neste domingo, das 08:00 às 12:00.", type:"warning", date:"2025-01-05", author:"Tecnologia da Informação", priority:"média", likes:8, comments:[], likedByUser:false },
+      { id:5, title:"Nova Identidade Visual em Desenvolvimento", content:"O departamento de Marketing iniciou o projeto de rebranding para 2025. O objetivo é modernizar nossa comunicação visual.", type:"info", date:"2025-01-03", author:"Marketing", priority:"baixa", likes:32, comments:[], likedByUser:false },
+      { id:6, title:"Sucesso no Boraween", content:"O evento temático Boraween foi um sucesso absoluto! A participação de toda a equipe e a criatividade nas fantasias tornaram este momento inesquecível.", type:"success", date:"2024-10-31", author:"Eventos & Planejamento", priority:"baixa", likes:52, comments:[], likedByUser:false },
+      { id:7, title:"Novembro Negro - Evento Inspirador", content:"O evento de Novembro Negro foi marcado por reflexões profundas, celebração da cultura afro-brasileira e momentos de conscientização.", type:"success", date:"2024-11-20", author:"Recursos Humanos & Eventos", priority:"baixa", likes:67, comments:[], likedByUser:false },
+      { id:8, title:"Centro Cultural de Santo Amaro - Visita Enriquecedora", content:"A visita ao Centro Cultural de Santo Amaro proporcionou à equipe momentos de aprendizado e conexão com a arte local.", type:"success", date:"2024-11-15", author:"Eventos & Comunicação", priority:"baixa", likes:41, comments:[], likedByUser:false },
+      { id:9, title:"Setembro Amarelo - Conscientização em Saúde Mental", content:"Nossa campanha de Setembro Amarelo foi fundamental para promover o diálogo sobre saúde mental.", type:"success", date:"2024-09-25", author:"Recursos Humanos", priority:"baixa", likes:73, comments:[], likedByUser:false },
+    ]
+
+    // ─── State ───────────────────────────────────────────────────
+    let avisos        = loadAvisos()
+    let activeFilter  = 'todos'
+    let searchTerm    = ''
+    let expandedSet   = new Set()
+
+    function loadAvisos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+        if (!raw) return defaultAvisos.map(a => ({ ...a, comments: [] }))
+        return JSON.parse(raw).map(a => ({
+          ...a,
+          comments: (a.comments || []).map(c => ({ ...c, timestamp: new Date(c.timestamp) }))
+        }))
+      } catch { return defaultAvisos.map(a => ({ ...a, comments: [] })) }
+    }
+
+    function saveAvisos() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(avisos))
+    }
+
+    // ─── Type helpers ────────────────────────────────────────────
+    const typeConfig = {
+      urgent:  { label:'URGENTE', iconColor:'text-red-600',    border:'border-l-4 border-l-red-500',     badge:'bg-red-100 text-red-700 border border-red-200',    bg:'bg-red-50/50'    },
+      warning: { label:'ATENÇÃO', iconColor:'text-amber-600',  border:'border-l-4 border-l-amber-500',   badge:'bg-amber-100 text-amber-700 border border-amber-200', bg:'bg-amber-50/50' },
+      success: { label:'SUCESSO', iconColor:'text-emerald-600',border:'border-l-4 border-l-emerald-500', badge:'bg-emerald-100 text-emerald-700 border border-emerald-200', bg:'bg-emerald-50/50' },
+      info:    { label:'INFO',    iconColor:'text-blue-600',   border:'border-l-4 border-l-blue-500',    badge:'bg-blue-100 text-blue-700 border border-blue-200',   bg:'bg-blue-50/50'   },
+    }
+    function cfg(type) { return typeConfig[type] || typeConfig.info }
+
+    // ─── Render ──────────────────────────────────────────────────
+    function render() {
+      const grid  = document.getElementById('avisos-grid')
+      const empty = document.getElementById('empty-state')
+
+      const filtered = avisos.filter(a => {
+        const matchFilter = activeFilter === 'todos' || a.type === activeFilter
+        const q = searchTerm.toLowerCase()
+        const matchSearch = a.title.toLowerCase().includes(q) || a.content.toLowerCase().includes(q)
+        return matchFilter && matchSearch
+      })
+
+      if (filtered.length === 0) {
+        grid.innerHTML = ''
+        empty.classList.remove('hidden')
+        lucide.createIcons()
+        return
+      }
+      empty.classList.add('hidden')
+
+      grid.innerHTML = filtered.map(aviso => renderCard(aviso)).join('')
+      lucide.createIcons()
+    }
+
+    function renderCard(aviso) {
+      const c          = cfg(aviso.type)
+      const isExpanded = expandedSet.has(aviso.id)
+      const dateStr    = new Date(aviso.date).toLocaleDateString('pt-BR')
+
+      return `
+        <div class="border-0 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden ${c.border}">
+          <div class="p-6 bg-white">
+
+            <!-- Top row -->
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="p-2 rounded-lg ${c.bg}">
+                  <i data-lucide="bell" class="h-5 w-5 ${c.iconColor}"></i>
+                </div>
+                <div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${c.badge}">${c.label}</span>
+                  <span class="ml-3 text-xs text-gray-500 inline-flex items-center">
+                    <i data-lucide="calendar" class="w-3 h-3 mr-1"></i>${dateStr}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Body -->
+            <h3 class="text-xl font-bold text-gray-900 mb-2">${escHtml(aviso.title)}</h3>
+            <p class="text-gray-600 leading-relaxed mb-6">${escHtml(aviso.content)}</p>
+
+            <!-- Actions -->
+            <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+              <div class="flex items-center gap-4">
+                <!-- Like -->
+                <button
+                  onclick="handleLike(${aviso.id})"
+                  id="like-btn-${aviso.id}"
+                  class="flex items-center transition-all text-sm font-medium group ${aviso.likedByUser ? 'text-blue-600' : 'text-gray-500 hover:text-blue-600'}">
+                  <i data-lucide="thumbs-up" class="w-4 h-4 mr-1.5 transition-transform group-hover:scale-110 ${aviso.likedByUser ? 'fill-blue-600' : ''}" id="like-icon-${aviso.id}"></i>
+                  <span id="like-count-${aviso.id}">${aviso.likes}</span>
+                </button>
+                <!-- Comment toggle -->
+                <button
+                  onclick="toggleComments(${aviso.id})"
+                  class="flex items-center transition-colors text-sm font-medium group ${isExpanded ? 'text-blue-600' : 'text-gray-500 hover:text-blue-600'}">
+                  <i data-lucide="message-circle" class="w-4 h-4 mr-1.5 group-hover:scale-110 transition-transform"></i>
+                  <span id="comment-count-${aviso.id}">${aviso.comments.length}</span>
+                </button>
+              </div>
+              <div class="flex items-center text-sm text-gray-500">
+                <span class="font-medium text-gray-900 mr-1">Publicado por:</span>${escHtml(aviso.author)}
+              </div>
+            </div>
+
+            <!-- Comments panel -->
+            <div id="comments-panel-${aviso.id}" class="${isExpanded ? 'slide-in' : 'hidden'}">
+              ${renderCommentsList(aviso)}
+              ${renderCommentInput(aviso.id)}
+            </div>
+          </div>
+        </div>`
+    }
+
+    function renderCommentsList(aviso) {
+      if (aviso.comments.length === 0) return ''
+      return `
+        <div class="mt-4 space-y-3 border-t border-gray-100 pt-4">
+          <p class="text-sm font-medium text-gray-700">Comentários (${aviso.comments.length})</p>
+          ${aviso.comments.map(c => `
+            <div class="bg-gray-50 rounded-lg p-3 group" id="comment-${c.id}">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 mb-1">
+                  <div class="w-6 h-6 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
+                    <span class="text-white text-xs font-bold">${escHtml(c.author[0])}</span>
+                  </div>
+                  <span class="text-sm font-medium text-gray-800">${escHtml(c.author)}</span>
+                  <span class="text-xs text-gray-400">${new Date(c.timestamp).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
+                </div>
+                <button onclick="handleDeleteComment(${aviso.id}, ${c.id})"
+                  class="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-red-100 rounded-full" title="Excluir comentário">
+                  <i data-lucide="trash-2" class="w-4 h-4 text-red-500"></i>
+                </button>
+              </div>
+              <p class="text-sm text-gray-600 pl-8">${escHtml(c.text)}</p>
+            </div>`).join('')}
+        </div>`
+    }
+
+    function renderCommentInput(avisoId) {
+      return `
+        <div class="flex gap-2 mt-4">
+          <input type="text" id="comment-input-${avisoId}"
+            placeholder="Escreva um comentário..."
+            onkeydown="if(event.key==='Enter') submitComment(${avisoId})"
+            class="flex-1 px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm" />
+          <button onclick="submitComment(${avisoId})"
+            class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors flex items-center">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </div>`
+    }
+
+    // ─── Actions ─────────────────────────────────────────────────
+    function handleLike(id) {
+      const aviso = avisos.find(a => a.id === id)
+      if (!aviso) return
+      aviso.likedByUser = !aviso.likedByUser
+      aviso.likes += aviso.likedByUser ? 1 : -1
+      saveAvisos()
+
+      // Targeted DOM update (no full re-render to preserve input state)
+      const btn   = document.getElementById(`like-btn-${id}`)
+      const icon  = document.getElementById(`like-icon-${id}`)
+      const count = document.getElementById(`like-count-${id}`)
+      if (btn && icon && count) {
+        btn.className = `flex items-center transition-all text-sm font-medium group ${aviso.likedByUser ? 'text-blue-600' : 'text-gray-500 hover:text-blue-600'}`
+        icon.className = `w-4 h-4 mr-1.5 transition-transform group-hover:scale-110 like-pop ${aviso.likedByUser ? 'fill-blue-600' : ''}`
+        count.textContent = aviso.likes
+        icon.addEventListener('animationend', () => icon.classList.remove('like-pop'), { once: true })
+        lucide.createIcons({ nodes: [icon] })
+      }
+    }
+
+    function toggleComments(id) {
+      const panel = document.getElementById(`comments-panel-${id}`)
+      if (!panel) return
+      if (expandedSet.has(id)) {
+        expandedSet.delete(id)
+        panel.classList.add('hidden')
+        panel.classList.remove('slide-in')
+      } else {
+        expandedSet.add(id)
+        panel.classList.remove('hidden')
+        panel.classList.add('slide-in')
+        lucide.createIcons()
+      }
+    }
+
+    function submitComment(avisoId) {
+      const input = document.getElementById(`comment-input-${avisoId}`)
+      const text  = input?.value?.trim()
+      if (!text) return
+
+      const aviso = avisos.find(a => a.id === avisoId)
+      if (!aviso) return
+
+      const comment = { id: Date.now(), author: 'Anônimo', text, timestamp: new Date() }
+      aviso.comments.push(comment)
+      saveAvisos()
+      input.value = ''
+
+      // Re-render just this panel
+      const panel = document.getElementById(`comments-panel-${avisoId}`)
+      if (panel) {
+        panel.innerHTML = renderCommentsList(aviso) + renderCommentInput(avisoId)
+        document.getElementById(`comment-count-${avisoId}`).textContent = aviso.comments.length
+        lucide.createIcons()
+      }
+    }
+
+    function handleDeleteComment(avisoId, commentId) {
+      const aviso = avisos.find(a => a.id === avisoId)
+      if (!aviso) return
+      aviso.comments = aviso.comments.filter(c => c.id !== commentId)
+      saveAvisos()
+
+      const panel = document.getElementById(`comments-panel-${avisoId}`)
+      if (panel) {
+        panel.innerHTML = renderCommentsList(aviso) + renderCommentInput(avisoId)
+        document.getElementById(`comment-count-${avisoId}`).textContent = aviso.comments.length
+        lucide.createIcons()
+      }
+    }
+
+    // ─── Filters & search ────────────────────────────────────────
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const isActive = b.dataset.filter === activeFilter
+          b.className = `filter-btn px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+            isActive
+              ? 'bg-gray-900 text-white shadow-md hover:bg-gray-800'
+              : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300'
+          }`
+        })
+        render()
+      })
+    })
+
+    document.getElementById('search-input').addEventListener('input', e => {
+      searchTerm = e.target.value
+      render()
+    })
+
+    // ─── Mobile menu ─────────────────────────────────────────────
+    document.getElementById('mobile-toggle').addEventListener('click', () => {
+      const nav   = document.getElementById('mobile-nav')
+      const mIcon = document.getElementById('icon-menu')
+      const xIcon = document.getElementById('icon-x')
+      const open  = nav.classList.toggle('open')
+      mIcon.classList.toggle('hidden', open)
+      xIcon.classList.toggle('hidden', !open)
+    })
+
+    // ─── Utility ─────────────────────────────────────────────────
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#039;')
+    }
+
+    // ─── Init ────────────────────────────────────────────────────
+    render()
+    lucide.createIcons()
+
+    /* ✅ BORUS - ASSISTENTE VIRTUAL */
+    const colaboradores = [
+      { nome:"Guilherme dos Santos", departamento:"Diretoria", cargo:"Diretor" },
+      { nome:"Gustavo Sartorelli", departamento:"Diretoria", cargo:"Diretor" },
+      { nome:"Filipe Ferreira de Araújo", departamento:"Tecnologia da Informação", cargo:"Membro" },
+    ];
+    let borusOpen = false, isTyping = false;
+    const messages = [{ id: 'welcome', role: 'assistant', content: 'Olá! Sou o **BORUS**. Como posso ajudar?', timestamp: new Date() }];
+    const fuse = new Fuse(colaboradores, { keys: ['nome'], threshold: 0.3, includeScore: true, ignoreLocation: true, minMatchCharLength: 2 });
+    function generateResponse(msg) {
+      const m = msg.toLowerCase();
+      if (/borus|site|desenvolveu|criou|filipe/.test(m)) return '**Filipe Ferreira de Araújo** desenvolveu este site e o **BORUS**! Ele trabalha em Tecnologia da Informação na BORAÊ. 🚀';
+      if (/sobre|empresa/.test(m)) return 'A **BORAÊ** é uma agência de eventos e promoção cultural para jovens! 🎭';
+      if (/contato|instagram/.test(m)) return '📸 Instagram: @_boraee\n📍 Rua Alexandre Dumas, 2016, São Paulo';
+      if (/eventos/.test(m)) return 'Eventos: Farol Santander, Setembro Amarelo, Boraween e mais! 🎉';
+      return 'Pergunte sobre BORAÊ, eventos, colaboradores ou contato! 😊';
+    }
+    function renderMessages() {
+      const container = document.getElementById('borus-messages');
+      if (!container) return;
+      container.innerHTML = messages.map(m => `<div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}"><div class="max-w-xs ${m.role === 'user' ? 'bg-amber-600 text-white' : 'bg-stone-100'} rounded-lg px-4 py-2 text-sm">${m.content.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')}</div></div>`).join('');
+      if (isTyping) container.innerHTML += '<div class="flex"><div class="flex gap-1"><span class="w-2 h-2 bg-stone-400 rounded-full dot1"></span><span class="w-2 h-2 bg-stone-400 rounded-full dot2"></span><span class="w-2 h-2 bg-stone-400 rounded-full dot3"></span></div></div>';
+      container.scrollTop = container.scrollHeight;
+    }
+    document.getElementById('borus-toggle')?.addEventListener('click', () => {
+      borusOpen = !borusOpen;
+      const popup = document.getElementById('borus-popup');
+      if (popup) popup.classList.toggle('open', borusOpen);
+    });
+    document.getElementById('borus-close')?.addEventListener('click', () => {
+      borusOpen = false;
+      const popup = document.getElementById('borus-popup');
+      if (popup) popup.classList.remove('open');
+    });
+    document.getElementById('borus-send')?.addEventListener('click', () => {
+      const input = document.getElementById('borus-input');
+      if (input && input.value.trim()) {
+        messages.push({ id: Date.now(), role: 'user', content: input.value, timestamp: new Date() });
+        isTyping = true;
+        renderMessages();
+        setTimeout(() => {
+          isTyping = false;
+          messages.push({ id: Date.now(), role: 'assistant', content: generateResponse(input.value), timestamp: new Date() });
+          renderMessages();
+          lucide.createIcons();
+        }, 600);
+        input.value = '';
+      }
+    });
+    document.getElementById('borus-input')?.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') document.getElementById('borus-send')?.click();
+    });
+    renderMessages();
+    lucide.createIcons();
+  </script>
+
+  <!-- ✅ BORUS WIDGET -->
+  <button id="borus-toggle" class="fixed bottom-6 right-6 z-50 bg-gradient-to-b from-slate-800 to-slate-900 text-white p-3 rounded-full hover:shadow-lg transition-all cursor-pointer flex items-center justify-center">
+    <i data-lucide="bot" class="w-6 h-6"></i>
+    <span class="absolute bottom-1 right-1 w-3 h-3 bg-green-500 rounded-full animate-pulse"></span>
+  </button>
+
+  <div id="borus-popup" class="fixed z-50 bottom-24 right-6 w-96 bg-white rounded-lg shadow-2xl flex flex-col" style="height: 500px;">
+    <header class="flex items-center justify-between p-4 bg-gradient-to-r from-amber-600 to-amber-700 text-white rounded-t-lg">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 bg-amber-400 rounded-full flex items-center justify-center text-xs font-bold">🤖</div>
+        <span class="font-semibold">BORUS</span>
+      </div>
+      <button id="borus-close" class="hover:bg-amber-600 p-1 rounded transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </header>
+    <div id="borus-messages" class="flex-1 overflow-y-auto p-4 bg-stone-50 space-y-3"></div>
+    <footer class="p-4 bg-white border-t flex gap-2">
+      <input id="borus-input" type="text" placeholder="Digite sua pergunta..." class="flex-1 px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600 text-sm" />
+      <button id="borus-send" class="bg-amber-600 hover:bg-amber-700 text-white p-2 rounded-lg transition"><i data-lucide="send" class="w-5 h-5"></i></button>
+    </footer>
+  </div>
+
+</body>
+</html>
